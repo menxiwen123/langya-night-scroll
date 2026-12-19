@@ -43,7 +43,7 @@ h1{margin:0;font-size:clamp(38px,8vw,58px);letter-spacing:.16em;color:#fdf0cd;li
 .intro,.ctaRow{position:relative;z-index:2}
 .avatar img,.seal,.scene .deco,.scene .bigCh{pointer-events:none}
 #btnContinue{flex:1 1 240px;font-size:20px;padding:17px 34px;min-height:62px;letter-spacing:.06em;box-shadow:0 10px 26px rgba(178,58,38,.45)}
-#btnTour{flex:1 1 200px;min-height:56px;font-size:17px}
+#btnGuide{flex:1 1 200px;min-height:56px;font-size:17px}
 button{touch-action:manipulation}
 .btn:disabled{opacity:.45;cursor:default;transform:none}
 /* 长卷条 */
@@ -182,7 +182,7 @@ canvas.stageCv{display:block;margin:0 auto;border-radius:16px;border:2px solid v
 @media (max-width:640px){
  .wrap{padding-left:12px;padding-right:12px}
  #btnContinue{flex:1 1 100%;font-size:21px;min-height:64px}
- #btnTour{flex:1 1 58%} #btnGuide{flex:1 1 34%}
+ #btnGuide{flex:1 1 100%}
  .nodes{grid-template-columns:1fr}
  .seg{min-height:112px}.seg .ch{font-size:23px}.seg b{font-size:10.5px}.seg small{display:none}
  .seg .stamp{width:24px;height:24px;font-size:9px}
@@ -220,7 +220,6 @@ canvas.stageCv{display:block;margin:0 auto;border-radius:16px;border:2px solid v
    </div>
     <div class="ctaRow">
      <button class="btn red" id="btnContinue">开始第一关</button>
-     <button class="btn" id="btnTour">评委速览 · 约3分钟</button>
      <button class="btn ghost" id="btnGuide">评委导览</button>
     </div>
   </div>
@@ -318,7 +317,7 @@ canvas.stageCv{display:block;margin:0 auto;border-radius:16px;border:2px solid v
 <div class="overlay" id="panelGuide"><div class="card">
  <button class="x" data-close="panelGuide">✕</button>
  <h2 class="serif" style="text-align:left">评委导览</h2>
- <p class="sub left">三分钟看懂这件作品：点「评委速览」直接连玩三关精华版，或关掉导览从第一关自己玩。</p>
+ <p class="sub left">七关全部开放，点哪关玩哪关；关掉导览，从长卷上任意一处开始。</p>
  <h3>概念：一幅长卷，七处空白，七关</h3>
  <p class="left">深夜，一幅描绘临沂山河的长卷自行展开，卷中七处画面正在化为空白。玩家扮演年轻的古画修复师阿卷，不用在城里走路找路——长卷本身就是选关地图，点开一处空白就进入一关，通关后这一角亮起、盖上朱砂印章。七关全部开放，想先玩哪关就点哪关。文化母题是「修复与新生」，正对应大赛主题「山河承韵，创意新生」。</p>
  <h3>文化怎么变成玩法</h3>
@@ -340,8 +339,7 @@ canvas.stageCv{display:block;margin:0 auto;border-radius:16px;border:2px solid v
  <h3>上线设想（规划中）</h3>
  <p class="left">设想以小程序/H5 形态上线，景区现场扫码即玩；后续可做线下集章联动、节日限定关卡和城市皮肤，把「长卷修复」这套关卡模式迁移到乳山、威海等山海城市。以上为产品设想，尚未与任何景区或机构达成合作。</p>
  <div class="dlgBtns">
-  <button class="btn red" id="guideTour">开始评委速览 · 约3分钟</button>
-  <button class="btn ghost" data-close="panelGuide" style="color:#5b4322;border-color:#b98a3e">自己玩</button>
+  <button class="btn red" data-close="panelGuide">开始游玩</button>
  </div>
 </div></div>
 
@@ -397,12 +395,11 @@ const ZONES=[
  rule:"玩法：左右拖动卷轴筒，接住十团云气，躲开黑色的墨滴（接错会散掉一团）。时间走完还没接满就重来。",
  done:"云海齐了。站在龟蒙顶上，临沂的夜都在脚下。"}
 ];
-const TOUR=[0,1,6]; // 速览：配灯笼、描永字、集云气
 
 /* ---------- 状态（本局内存） ---------- */
 const state={
  done:{},stars:{},bestTime:{},
- mode:"normal",cur:-1,tourIdx:0,tourStars:0,
+ cur:-1,
  levelStart:0,totalPlay:0,finished:false
 };
 const unlocked=()=>true; // 七关全部开放：分享给朋友和老师，点哪关玩哪关
@@ -534,13 +531,13 @@ function renderHome(){
    +'<span class="foot">'+(done?starHTML(state.stars[z.id]||0)+'<span>已修复</span>'
       :'<span style="color:#8f2f20">点卡片进入</span>')
    +'<span class="go">'+(done?"重玩":"进入")+'</span></span></span>';
-  b.onclick=()=>{pluck(587);openLevel(i,"normal");};
+  b.onclick=()=>{pluck(587);openLevel(i);};
   box.appendChild(b);
  });
 }
 document.addEventListener("click",e=>{
  const seg=e.target.closest?e.target.closest(".seg[data-idx]"):null;
- if(seg){pluck(587);openLevel(+seg.dataset.idx,"normal");}
+ if(seg){pluck(587);openLevel(+seg.dataset.idx);}
 });
 function showScreen(name){
  $("homeScreen").style.display=name==="home"?"block":"none";
@@ -552,26 +549,22 @@ function showScreen(name){
 /* ---------- 关卡流程 ---------- */
 let miniCleanup=null;
 function cleanupMini(){if(miniCleanup){try{miniCleanup();}catch(e){}miniCleanup=null;}}
-function openLevel(idx,mode){
+function openLevel(idx){
  cleanupMini();
- state.cur=idx;state.mode=mode||"normal";
+ state.cur=idx;
  const z=ZONES[idx];
- const tour=state.mode==="tour";
- $("lvPill").textContent=tour
-  ?"评委速览 "+(state.tourIdx+1)+" / "+TOUR.length+" · 精华版"
-  :"第 "+(idx+1)+" / 7 关"+(state.done[z.id]?" · 重玩刷星":"");
+ $("lvPill").textContent="第 "+(idx+1)+" / 7 关"+(state.done[z.id]?" · 重玩刷星":"");
  $("sceneBox").style.background=z.grad;
  $("sceneDeco").innerHTML=sceneDeco(z.id);
  $("sceneCh").textContent=z.ch;
  $("lvName").textContent=z.name;
- $("lvGame").textContent=z.game+(tour?"（速览精华版）":"");
+ $("lvGame").textContent=z.game;
  $("lvCulture").textContent=z.culture;
  $("npcName").textContent=z.npc+" 说：";
  $("npcLine").textContent=z.intro;
- $("ruleText").textContent=z.rule+(tour?" 速览精华版，玩完自动进入下一关，可随时回长卷跳过。":"");
+ $("ruleText").textContent=z.rule;
  $("introCard").style.display="block";
  $("stageCard").style.display="none";
- $("btnQuit").textContent=tour?"跳过速览 · 回长卷":"放弃本关 · 回长卷";
  const pose=CHAR[POSE[z.id]];
  $("ruleChar").src=pose[0];$("ruleChar").alt=pose[1];
  $("stageChar").src=pose[0];
@@ -588,28 +581,21 @@ function playLevel(){
  cleanupMini();
  miniCleanup=MINIS[z.id](stage,prog,btns,
   (detail,stars)=>levelWin(detail,stars),
-  msg=>levelFail(msg),
-  {tour:state.mode==="tour"})||null;
+  msg=>levelFail(msg))||null;
 }
 function fmtTime(sec){sec=Math.round(sec);return sec>=60?Math.floor(sec/60)+" 分 "+(sec%60)+" 秒":sec+" 秒";}
 function levelWin(detail,stars){
  cleanupMini();chime();
- const z=ZONES[state.cur],tour=state.mode==="tour";
+ const z=ZONES[state.cur];
  const used=(Date.now()-state.levelStart)/1000;
  state.totalPlay+=used;
  stars=clamp(stars||1,1,3);
- let sub="";
- if(tour){
-  state.tourStars+=stars;
-  sub="速览不影响正式进度。用时 "+fmtTime(used)+"。";
- }else{
-  const first=!state.done[z.id];
-  state.done[z.id]=true;
-  if(stars>(state.stars[z.id]||0))state.stars[z.id]=stars;
-  if(!state.bestTime[z.id]||used<state.bestTime[z.id])state.bestTime[z.id]=used;
-  sub=(first?"长卷「"+z.seg+"」亮起，朱砂印盖上了。":"重玩完成，最好成绩已记下。")
-   +" 用时 "+fmtTime(used)+" · 已修复 "+doneCount()+"/7 · 总星 "+starCount()+"/21";
- }
+ const first=!state.done[z.id];
+ state.done[z.id]=true;
+ if(stars>(state.stars[z.id]||0))state.stars[z.id]=stars;
+ if(!state.bestTime[z.id]||used<state.bestTime[z.id])state.bestTime[z.id]=used;
+ const sub=(first?"长卷「"+z.seg+"」亮起，朱砂印盖上了。":"重玩完成，最好成绩已记下。")
+  +" 用时 "+fmtTime(used)+" · 已修复 "+doneCount()+"/7 · 总星 "+starCount()+"/21";
  $("resCh").style.background=z.grad;
  $("resCh").textContent=z.ch;
  $("resTitle").textContent=z.name+" · 这一角亮了";
@@ -620,25 +606,17 @@ function levelWin(detail,stars){
  const mk=(label,cls,fn)=>{const b=document.createElement("button");
   b.className="btn"+(cls?" "+cls:"");b.textContent=label;
   b.onclick=()=>{pluck(659);$("panelResult").classList.remove("on");fn();};box.appendChild(b);};
- if(tour){
-  if(state.tourIdx<TOUR.length-1)
-   mk("下一关速览 · "+ZONES[TOUR[state.tourIdx+1]].name,"red",()=>{
-    state.tourIdx++;openLevel(TOUR[state.tourIdx],"tour");});
-  else
-   mk("展开长卷看结算","red",()=>showTourFinal());
-  mk("重玩本关","ghost",()=>openLevel(state.cur,"tour"));
-  mk("结束速览 · 回长卷","ghost",()=>{renderHome();showScreen("home");});
- }else if(doneCount()===7&&state.cur===6){
+ if(doneCount()===7&&state.cur===6){
   mk("天亮了 · 展开完整长卷","red",()=>showFinal());
-  mk("重玩本关刷星","ghost",()=>openLevel(state.cur,"normal"));
+  mk("重玩本关刷星","ghost",()=>openLevel(state.cur));
   mk("回长卷","ghost",()=>{renderHome();showScreen("home");});
  }else{
   const ni=nextIdx();
   if(ni>=0&&ni!==state.cur)
-   mk("下一处空白 · "+ZONES[ni].name,"red",()=>openLevel(ni,"normal"));
+   mk("下一处空白 · "+ZONES[ni].name,"red",()=>openLevel(ni));
   else if(doneCount()===7)
    mk("展开完整长卷","red",()=>showFinal());
-  mk("重玩刷星","ghost",()=>openLevel(state.cur,"normal"));
+  mk("重玩刷星","ghost",()=>openLevel(state.cur));
   mk("回长卷","ghost",()=>{renderHome();showScreen("home");});
  }
  $("panelResult").classList.add("on");
@@ -651,7 +629,7 @@ function levelFail(msg){
   b.className="btn"+(cls?" "+cls:"");b.textContent=label;
   b.onclick=()=>{pluck(587);$("panelFail").classList.remove("on");fn();};box.appendChild(b);};
  mk("马上重来","red",()=>playLevel());
- mk(state.mode==="tour"?"跳过 · 回长卷":"先回长卷","ghost",()=>{renderHome();showScreen("home");});
+ mk("先回长卷","ghost",()=>{renderHome();showScreen("home");});
  $("panelFail").classList.add("on");
 }
 function showFinal(){
@@ -663,27 +641,12 @@ function showFinal(){
   +"这就是《琅琊夜卷》：文化不是介绍词，是玩家亲手做过的事。";
  showScreen("final");
 }
-function showTourFinal(){
- chime();
- $("finalStrip").innerHTML=ZONES.map((z,i)=>segHTML(z,i,TOUR.includes(i))).join("");
- $("finalSub").textContent="评委速览完成 · 三关共得 "+state.tourStars+" / 9 星";
- $("finalText").textContent="速览里你亲手配了夜市灯笼、描了「永」字、集了蒙山云气——三种完全不同的动作，对应三处真实地点。正式版共七关：再加上八阵图推石、竹筒接泉、提灯照微光、顶风护灯，通一关亮一角、盖一枚印，七关全通长卷完整展开。速览成绩不影响正式进度，从第一关开始就是完整体验。";
- showScreen("final");
-}
-function startTour(){
- state.tourIdx=0;state.tourStars=0;
- $("panelGuide").classList.remove("on");
- openLevel(TOUR[0],"tour");
- toast("评委速览：连玩三关精华版，约三分钟");
-}
 $("btnPlay").onclick=playLevel;
 $("btnBack").onclick=()=>{cleanupMini();pluck(440);renderHome();showScreen("home");};
 $("btnQuit").onclick=()=>{cleanupMini();pluck(440);renderHome();showScreen("home");};
 $("btnContinue").onclick=()=>{pluck(587);
  if(doneCount()===7){showFinal();return;}
- openLevel(Math.max(0,nextIdx()),"normal");};
-$("btnTour").onclick=startTour;
-$("guideTour").onclick=startTour;
+ openLevel(Math.max(0,nextIdx()));};
 $("btnGuide").onclick=()=>{pluck(587);$("panelGuide").classList.add("on");};
 $("btnFinalMap").onclick=()=>{renderHome();showScreen("home");};
 $("btnFinalRestart").onclick=()=>location.reload();
@@ -695,15 +658,13 @@ function miniBtn(btns,label,cls,fn){const b=document.createElement("button");
 /* ---------- 七个小游戏（动词各不相同） ---------- */
 const MINIS={
 /* 1 琅琊古城 · 配灯笼（翻牌配对记忆） */
-gucheng(stage,prog,btns,win,fail,opts){
- const pats=opts.tour?[["梅","#c94f30"],["竹","#2e7d5b"]]
-  :[["梅","#c94f30"],["兰","#4a7a9e"],["竹","#2e7d5b"]];
- const PAIRS=pats.length,MAXF=opts.tour?10:16;
+gucheng(stage,prog,btns,win,fail){
+ const pats=[["梅","#c94f30"],["兰","#4a7a9e"],["竹","#2e7d5b"]];
+ const PAIRS=pats.length,MAXF=16;
  let deck=pats.concat(pats).map((p,i)=>({ch:p[0],col:p[1],id:i})).sort(()=>Math.random()-.5);
  let open=[],matched=0,flips=0,lock=false,combo=0;
  const grid=document.createElement("div");grid.className="lantGrid";
- grid.style.gridTemplateColumns="repeat("+(opts.tour?2:3)+",1fr)";
- if(opts.tour)grid.style.maxWidth="280px";
+ grid.style.gridTemplateColumns="repeat(3,1fr)";
  stage.appendChild(grid);
  function show(){prog.textContent="已配齐 "+matched+"/"+PAIRS+" 对 · 已翻 "+flips+"/"+MAXF+" 次"
   +(combo>1?" · 连对 "+combo+" 次！":"");}
@@ -720,7 +681,7 @@ gucheng(stage,prog,btns,win,fail,opts){
      if(open[0].card.ch===open[1].card.ch){
       open.forEach(o=>o.b.classList.add("matched"));matched++;combo++;pluck(988);setStageFace("happy",900);show();
       if(matched===PAIRS){
-       const stars=flips<=(opts.tour?5:8)?3:flips<=(opts.tour?7:11)?2:1;
+       const stars=flips<=8?3:flips<=11?2:1;
        win("共翻 "+flips+" 次配齐 "+PAIRS+" 对",stars);return;}
      }else{
       combo=0;setStageFace("surprise",800);
@@ -736,7 +697,7 @@ gucheng(stage,prog,btns,win,fail,opts){
 },
 /* 2 王羲之故居 · 临帖描永字（严格五笔笔顺，逐笔引导） */
 /* 永 = 五笔：1点 2横折钩 3横折 4撇 5捺。永字八法是八种笔法，不是八个笔画。 */
-wang(stage,prog,btns,win,fail,opts){
+wang(stage,prog,btns,win,fail){
  const S=320,cv2=document.createElement("canvas");
  cv2.width=S;cv2.height=S;cv2.className="stageCv";
  cv2.setAttribute("role","img");
@@ -911,7 +872,7 @@ wang(stage,prog,btns,win,fail,opts){
  return()=>{cancelAnimationFrame(raf);if(winTimer)clearTimeout(winTimer);};
 },
 /* 3 诸葛亮故里 · 八阵图推石（推箱布阵） */
-zhuge(stage,prog,btns,win,fail,opts){
+zhuge(stage,prog,btns,win,fail){
  const COLS=8,ROWS=6;
  const walls=new Set(["0,0","1,0","2,0","3,0","4,0","5,0","6,0","7,0","0,5","1,5","2,5","3,5","4,5","5,5","6,5","7,5","0,1","0,2","0,3","0,4","7,1","7,2","7,3","7,4","4,3"]);
  const eyes=[[6,2],[6,4]];
@@ -963,7 +924,7 @@ zhuge(stage,prog,btns,win,fail,opts){
  return()=>removeEventListener("keydown",keyH);
 },
 /* 4 竹泉村 · 竹筒接泉（看准时机） */
-zhuquan(stage,prog,btns,win,fail,opts){
+zhuquan(stage,prog,btns,win,fail){
  let round=0,miss=0,pos=0,dir=1,speed=0.55,zoneL=0.6,zoneW=0.22,raf=0,last=performance.now();
  const tube=document.createElement("div");
  tube.style.cssText="text-align:center;font-size:46px;margin-top:2px";tube.textContent="🎋";
@@ -999,7 +960,7 @@ zhuquan(stage,prog,btns,win,fail,opts){
  return()=>cancelAnimationFrame(raf);
 },
 /* 5 地下大峡谷 · 提灯照微光（拖灯搜寻） */
-xiagu(stage,prog,btns,win,fail,opts){
+xiagu(stage,prog,btns,win,fail){
  const SW=360,SH=300,cv2=document.createElement("canvas");
  cv2.width=SW;cv2.height=SH;cv2.className="stageCv";stage.appendChild(cv2);
  const c=cv2.getContext("2d");
@@ -1050,7 +1011,7 @@ xiagu(stage,prog,btns,win,fail,opts){
  return()=>{over=true;cancelAnimationFrame(raf);};
 },
 /* 6 孟良崮 · 顶风护灯（平衡稳灯） */
-mengliang(stage,prog,btns,win,fail,opts){
+mengliang(stage,prog,btns,win,fail){
  let x=0,v=0,progress=0,wind=0,windT=0,hold=0,raf=0,last=performance.now(),over=false,t0=Date.now(),danger=0;
  const lampEl=document.createElement("div");
  lampEl.style.cssText="text-align:center;line-height:1;transform-origin:50% 92%";
@@ -1102,12 +1063,12 @@ mengliang(stage,prog,btns,win,fail,opts){
   removeEventListener("keydown",keyH);removeEventListener("keyup",keyU);};
 },
 /* 7 蒙山 · 乘风集云气（移动接物） */
-mengshan(stage,prog,btns,win,fail,opts){
- const SW=360,SH=340,GOAL=opts.tour?6:10;
+mengshan(stage,prog,btns,win,fail){
+ const SW=360,SH=340,GOAL=10;
  const cv2=document.createElement("canvas");
  cv2.width=SW;cv2.height=SH;cv2.className="stageCv";stage.appendChild(cv2);
  const c=cv2.getContext("2d");
- let basket=SW/2,caught=0,inkHits=0,timeLeft=opts.tour?26:36,items=[],spawnT=0,
+ let basket=SW/2,caught=0,inkHits=0,timeLeft=36,items=[],spawnT=0,
      raf=0,last=performance.now(),over=false,keys2={};
  function tick(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;timeLeft-=dt;spawnT-=dt;
@@ -1146,7 +1107,7 @@ mengshan(stage,prog,btns,win,fail,opts){
    +" 秒 · 左右拖动接云，躲开墨滴";
   if(caught>=GOAL&&!over){over=true;cancelAnimationFrame(raf);
    win(inkHits===0?"一团墨都没接错":"接错 "+inkHits+" 团墨",
-    inkHits===0&&timeLeft>=(opts.tour?8:13)?3:inkHits<=1?2:1);return;}
+    inkHits===0&&timeLeft>=13?3:inkHits<=1?2:1);return;}
   if(timeLeft<=0&&!over){over=true;cancelAnimationFrame(raf);
    fail("风停了，云气还差 "+(GOAL-caught)+" 团。云飘得慢，提前站到它下面等。");return;}
   raf=requestAnimationFrame(tick);
@@ -1164,7 +1125,7 @@ mengshan(stage,prog,btns,win,fail,opts){
 };
 
 /* 调试/验证钩子（不显示在界面上） */
-window.__LYJ={state,ZONES,openLevel,playLevel,startTour,renderHome,showFinal,
+window.__LYJ={state,ZONES,openLevel,playLevel,renderHome,showFinal,
  win:(detail,stars)=>levelWin(detail||"验证通关",stars||3),
  fail:msg=>levelFail(msg||"验证失败")};
 renderHome();
